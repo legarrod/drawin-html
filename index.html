@@ -1,0 +1,1082 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#111827">
+  <title>Guia de Calco AR</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080b10;
+      --panel: rgba(17, 24, 39, 0.84);
+      --panel-strong: rgba(8, 13, 23, 0.94);
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --line: rgba(255, 255, 255, 0.16);
+      --accent: #14b8a6;
+      --danger: #fb7185;
+      --shadow: 0 18px 45px rgba(0, 0, 0, 0.38);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    body {
+      position: fixed;
+      inset: 0;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      color: var(--text);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+
+    .app,
+    .camera,
+    .stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .app {
+      display: none;
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    .app.is-ready {
+      display: block;
+    }
+
+    .camera {
+      z-index: 1;
+      object-fit: cover;
+      background: #000;
+      transform-origin: center center;
+      will-change: transform;
+    }
+
+    .stage {
+      z-index: 2;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    .trace-image {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      display: none;
+      max-width: none;
+      max-height: none;
+      transform-origin: center center;
+      will-change: transform, opacity;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-drag: none;
+      filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.18));
+    }
+
+    .trace-image.is-visible {
+      display: block;
+    }
+
+    .status {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      z-index: 6;
+      width: min(86vw, 420px);
+      padding: 18px 18px 20px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel-strong);
+      box-shadow: var(--shadow);
+      color: var(--text);
+      text-align: center;
+      transform: translate(-50%, -50%);
+    }
+
+    .status[hidden] {
+      display: none;
+    }
+
+    .status-title {
+      margin: 0 0 8px;
+      font-size: 1rem;
+      font-weight: 750;
+      line-height: 1.25;
+    }
+
+    .status-text {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.93rem;
+      line-height: 1.45;
+    }
+
+    .topbar {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      left: 12px;
+      right: 12px;
+      z-index: 5;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .topbar button {
+      pointer-events: auto;
+    }
+
+    .icon-button,
+    .tool-button,
+    .file-button {
+      min-width: 46px;
+      min-height: 44px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+      backdrop-filter: blur(14px);
+    }
+
+    .icon-button {
+      display: grid;
+      place-items: center;
+      padding: 0 12px;
+      font-size: 1.1rem;
+      font-weight: 800;
+    }
+
+    .help {
+      position: fixed;
+      inset: 0;
+      z-index: 8;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      background: rgba(4, 7, 12, 0.62);
+      backdrop-filter: blur(6px);
+    }
+
+    .help[hidden] {
+      display: none;
+    }
+
+    .help-card {
+      width: min(92vw, 420px);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel-strong);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .help-content {
+      padding: 20px;
+    }
+
+    .help h1 {
+      margin: 0 0 12px;
+      font-size: 1.28rem;
+      line-height: 1.2;
+    }
+
+    .help ol {
+      margin: 0;
+      padding-left: 1.25rem;
+      color: var(--muted);
+      font-size: 0.96rem;
+      line-height: 1.48;
+    }
+
+    .help li + li {
+      margin-top: 6px;
+    }
+
+    .note {
+      margin: 14px 0 0;
+      padding: 10px 12px;
+      border: 1px solid rgba(20, 184, 166, 0.35);
+      border-radius: 8px;
+      background: rgba(20, 184, 166, 0.1);
+      color: #ccfbf1;
+      font-size: 0.88rem;
+      line-height: 1.35;
+    }
+
+    .help-actions {
+      padding: 0 20px 20px;
+    }
+
+    .primary-button {
+      width: 100%;
+      min-height: 48px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #042f2e;
+      font-weight: 800;
+    }
+
+    .controls {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 5;
+      padding: 10px 10px max(10px, env(safe-area-inset-bottom));
+      background: linear-gradient(to top, rgba(2, 6, 13, 0.92), rgba(2, 6, 13, 0.72), transparent);
+      pointer-events: none;
+    }
+
+    .camera-zoom {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: calc(132px + env(safe-area-inset-bottom));
+      z-index: 5;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 10px;
+      width: min(calc(100% - 24px), 520px);
+      margin: 0 auto;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+      backdrop-filter: blur(14px);
+      pointer-events: auto;
+    }
+
+    .zoom-label,
+    .zoom-value {
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 800;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .zoom-value {
+      min-width: 2.6rem;
+      text-align: right;
+    }
+
+    .zoom-slider {
+      width: 100%;
+      min-width: 0;
+      accent-color: var(--accent);
+      touch-action: pan-x;
+    }
+
+    .zoom-slider:disabled {
+      opacity: 0.45;
+    }
+
+    .controls-inner {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      width: min(100%, 520px);
+      margin: 0 auto;
+      pointer-events: auto;
+    }
+
+    .tool-button,
+    .file-button {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-height: 54px;
+      padding: 6px 4px;
+      font-weight: 750;
+    }
+
+    .tool-button .symbol,
+    .file-button .symbol {
+      font-size: 1.14rem;
+      line-height: 1;
+    }
+
+    .tool-button .label,
+    .file-button .label {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: clamp(0.63rem, 2.7vw, 0.78rem);
+      line-height: 1.1;
+    }
+
+    .file-button {
+      background: rgba(20, 184, 166, 0.88);
+      color: #042f2e;
+    }
+
+    .lock-button.is-locked {
+      border-color: rgba(251, 113, 133, 0.6);
+      background: rgba(127, 29, 29, 0.88);
+    }
+
+    .hidden-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .desktop-only {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      place-items: center;
+      padding: 24px;
+      background: #0f172a;
+    }
+
+    .desktop-only.is-visible {
+      display: grid;
+    }
+
+    .desktop-message {
+      width: min(88vw, 420px);
+      padding: 22px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.92);
+      text-align: center;
+      box-shadow: var(--shadow);
+      font-size: 1.08rem;
+      font-weight: 750;
+      line-height: 1.35;
+    }
+
+    @media (max-height: 660px) {
+      .camera-zoom {
+        bottom: calc(70px + env(safe-area-inset-bottom));
+        padding-block: 8px;
+      }
+
+      .controls-inner {
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+        gap: 6px;
+      }
+
+      .tool-button,
+      .file-button {
+        min-height: 48px;
+      }
+
+      .tool-button .label,
+      .file-button .label {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main id="app" class="app" aria-label="Aplicacion de calco con camara">
+    <video id="cameraVideo" class="camera" autoplay playsinline muted></video>
+
+    <section id="stage" class="stage" aria-label="Area de calco">
+      <img id="traceImage" class="trace-image" alt="Imagen guia para calcar" draggable="false">
+    </section>
+
+    <div class="topbar" aria-label="Acciones superiores">
+      <button id="helpButton" class="icon-button" type="button" aria-label="Mostrar ayuda">?</button>
+      <button id="fullscreenButton" class="icon-button" type="button" aria-label="Pantalla completa">⛶</button>
+    </div>
+
+    <section id="status" class="status" role="status" aria-live="polite" hidden>
+      <p id="statusTitle" class="status-title"></p>
+      <p id="statusText" class="status-text"></p>
+    </section>
+
+    <section id="helpPanel" class="help" aria-label="Ayuda inicial">
+      <div class="help-card">
+        <div class="help-content">
+          <h1>Guia rapida</h1>
+          <ol>
+            <li>Coloca el celular fijo sobre la hoja.</li>
+            <li>Sube la imagen que quieres calcar.</li>
+            <li>Ajusta zoom, tamaño, posicion y opacidad.</li>
+            <li>Bloquea el diseño.</li>
+            <li>Dibuja siguiendo la guia.</li>
+          </ol>
+          <p class="note">Usa un soporte, tripode o base para mantener el celular fijo sobre la hoja.</p>
+        </div>
+        <div class="help-actions">
+          <button id="closeHelpButton" class="primary-button" type="button">Entendido</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="camera-zoom" aria-label="Zoom de camara">
+      <span class="zoom-label">Zoom</span>
+      <input id="cameraZoomSlider" class="zoom-slider" type="range" min="1" max="3" step="0.1" value="1" disabled aria-label="Ajustar zoom de camara">
+      <span id="cameraZoomValue" class="zoom-value">1.0x</span>
+    </section>
+
+    <nav class="controls" aria-label="Controles de imagen">
+      <div class="controls-inner">
+        <label class="file-button" for="imageInput" aria-label="Subir imagen">
+          <span class="symbol">＋</span>
+          <span class="label">Imagen</span>
+        </label>
+        <input id="imageInput" class="hidden-input" type="file" accept="image/jpeg,image/png,image/webp">
+
+        <button id="sizeDownButton" class="tool-button" type="button" aria-label="Disminuir tamaño">
+          <span class="symbol">−</span><span class="label">Tamano</span>
+        </button>
+        <button id="sizeUpButton" class="tool-button" type="button" aria-label="Aumentar tamaño">
+          <span class="symbol">＋</span><span class="label">Tamano</span>
+        </button>
+        <button id="opacityDownButton" class="tool-button" type="button" aria-label="Bajar opacidad">
+          <span class="symbol">◐</span><span class="label">Menos</span>
+        </button>
+        <button id="opacityUpButton" class="tool-button" type="button" aria-label="Subir opacidad">
+          <span class="symbol">●</span><span class="label">Mas</span>
+        </button>
+        <button id="rotateLeftButton" class="tool-button" type="button" aria-label="Rotar a la izquierda">
+          <span class="symbol">↶</span><span class="label">Rotar</span>
+        </button>
+        <button id="rotateRightButton" class="tool-button" type="button" aria-label="Rotar a la derecha">
+          <span class="symbol">↷</span><span class="label">Rotar</span>
+        </button>
+        <button id="centerButton" class="tool-button" type="button" aria-label="Centrar imagen">
+          <span class="symbol">◎</span><span class="label">Centrar</span>
+        </button>
+        <button id="lockButton" class="tool-button lock-button" type="button" aria-label="Bloquear imagen" aria-pressed="false">
+          <span id="lockSymbol" class="symbol">⌁</span><span id="lockLabel" class="label">Libre</span>
+        </button>
+        <button id="resetButton" class="tool-button" type="button" aria-label="Resetear">
+          <span class="symbol">↺</span><span class="label">Reset</span>
+        </button>
+      </div>
+    </nav>
+  </main>
+
+  <section id="desktopOnly" class="desktop-only" aria-live="polite">
+    <div class="desktop-message">Esta aplicación solo funciona en celulares y tablets.</div>
+  </section>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+      const DEFAULT_STATE = Object.freeze({
+        x: 0,
+        y: 0,
+        scale: 1,
+        rotation: 0,
+        opacity: 0.5,
+        locked: false,
+        hasImage: false
+      });
+
+      const LIMITS = Object.freeze({
+        minScale: 0.2,
+        maxScale: 4,
+        scaleStep: 0.1,
+        minOpacity: 0.1,
+        maxOpacity: 1,
+        opacityStep: 0.1,
+        rotationStep: 5
+      });
+
+      const elements = {
+        app: document.getElementById('app'),
+        video: document.getElementById('cameraVideo'),
+        stage: document.getElementById('stage'),
+        image: document.getElementById('traceImage'),
+        input: document.getElementById('imageInput'),
+        status: document.getElementById('status'),
+        statusTitle: document.getElementById('statusTitle'),
+        statusText: document.getElementById('statusText'),
+        desktopOnly: document.getElementById('desktopOnly'),
+        helpPanel: document.getElementById('helpPanel'),
+        helpButton: document.getElementById('helpButton'),
+        closeHelpButton: document.getElementById('closeHelpButton'),
+        fullscreenButton: document.getElementById('fullscreenButton'),
+        cameraZoomSlider: document.getElementById('cameraZoomSlider'),
+        cameraZoomValue: document.getElementById('cameraZoomValue'),
+        sizeDownButton: document.getElementById('sizeDownButton'),
+        sizeUpButton: document.getElementById('sizeUpButton'),
+        opacityDownButton: document.getElementById('opacityDownButton'),
+        opacityUpButton: document.getElementById('opacityUpButton'),
+        rotateLeftButton: document.getElementById('rotateLeftButton'),
+        rotateRightButton: document.getElementById('rotateRightButton'),
+        centerButton: document.getElementById('centerButton'),
+        lockButton: document.getElementById('lockButton'),
+        lockSymbol: document.getElementById('lockSymbol'),
+        lockLabel: document.getElementById('lockLabel'),
+        resetButton: document.getElementById('resetButton')
+      };
+
+      let state = { ...DEFAULT_STATE };
+      let activePointerId = null;
+      let dragStart = null;
+      let objectUrl = '';
+      let temporaryStatusTimer = null;
+      let cameraTrack = null;
+      let cameraZoom = {
+        min: 1,
+        max: 3,
+        step: 0.1,
+        value: 1,
+        hardwareSupported: false
+      };
+
+      const hasRequiredDom = Object.values(elements).every(Boolean);
+
+      document.addEventListener('DOMContentLoaded', init);
+
+      function init() {
+        if (!hasRequiredDom) {
+          return;
+        }
+
+        preventDocumentGestures();
+
+        if (!isSupportedTouchDevice()) {
+          elements.desktopOnly.classList.add('is-visible');
+          return;
+        }
+
+        elements.app.classList.add('is-ready');
+        bindEvents();
+        updateControls();
+
+        if (!isSecureCameraContext()) {
+          showStatus('Camara no disponible', 'Para usar la cámara, abre esta app desde HTTPS o localhost.');
+          return;
+        }
+
+        startCamera();
+      }
+
+      function bindEvents() {
+        elements.input.addEventListener('change', handleImageSelection);
+        elements.helpButton.addEventListener('click', () => elements.helpPanel.hidden = false);
+        elements.closeHelpButton.addEventListener('click', () => elements.helpPanel.hidden = true);
+        elements.fullscreenButton.addEventListener('click', requestFullscreen);
+        elements.cameraZoomSlider.addEventListener('input', handleCameraZoomInput);
+
+        elements.sizeDownButton.addEventListener('click', () => adjustScale(-LIMITS.scaleStep));
+        elements.sizeUpButton.addEventListener('click', () => adjustScale(LIMITS.scaleStep));
+        elements.opacityDownButton.addEventListener('click', () => adjustOpacity(-LIMITS.opacityStep));
+        elements.opacityUpButton.addEventListener('click', () => adjustOpacity(LIMITS.opacityStep));
+        elements.rotateLeftButton.addEventListener('click', () => adjustRotation(-LIMITS.rotationStep));
+        elements.rotateRightButton.addEventListener('click', () => adjustRotation(LIMITS.rotationStep));
+        elements.centerButton.addEventListener('click', centerImage);
+        elements.lockButton.addEventListener('click', toggleLock);
+        elements.resetButton.addEventListener('click', resetImage);
+
+        elements.stage.addEventListener('pointerdown', startDrag);
+        elements.stage.addEventListener('pointermove', dragImage);
+        elements.stage.addEventListener('pointerup', endDrag);
+        elements.stage.addEventListener('pointercancel', endDrag);
+        elements.stage.addEventListener('lostpointercapture', endDrag);
+        window.addEventListener('orientationchange', handleViewportChange);
+        window.addEventListener('resize', handleViewportChange);
+        document.addEventListener('fullscreenchange', updateFullscreenButton);
+        document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
+      }
+
+      function preventDocumentGestures() {
+        document.addEventListener('touchmove', event => {
+          if (event.target && event.target.closest && event.target.closest('.camera-zoom')) {
+            return;
+          }
+          event.preventDefault();
+        }, { passive: false });
+        document.addEventListener('gesturestart', event => event.preventDefault());
+      }
+
+      function isSupportedTouchDevice() {
+        const userAgent = navigator.userAgent || '';
+        const platform = navigator.platform || '';
+        const hasTouch = navigator.maxTouchPoints > 0 || ('ontouchstart' in window);
+        const isAppleMobile = /iPhone|iPad|iPod/i.test(userAgent);
+        const isModernIPad = platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+        const isAndroidDevice = /Android/i.test(userAgent);
+
+        return hasTouch && (isAppleMobile || isModernIPad || isAndroidDevice);
+      }
+
+      function isSecureCameraContext() {
+        const host = window.location.hostname;
+        const protocol = window.location.protocol;
+        const isLocalhost = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+        return protocol === 'https:' || isLocalhost;
+      }
+
+      async function startCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showStatus('Navegador no compatible', 'Este navegador no soporta acceso a cámara con getUserMedia.');
+          return;
+        }
+
+        showStatus('Permiso de camara', 'Permite el acceso para ver la hoja en tiempo real.');
+
+        try {
+          const stream = await getCameraStream();
+          elements.video.srcObject = stream;
+          await elements.video.play();
+          setupCameraZoom(stream);
+          hideStatus();
+        } catch (error) {
+          showCameraError(error);
+        }
+      }
+
+      async function getCameraStream() {
+        const idealBackCamera = {
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1280 },
+            height: { ideal: 1920 }
+          },
+          audio: false
+        };
+
+        try {
+          return await navigator.mediaDevices.getUserMedia(idealBackCamera);
+        } catch (firstError) {
+          if (isPermissionError(firstError)) {
+            throw firstError;
+          }
+          return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+      }
+
+      function showCameraError(error) {
+        if (isPermissionError(error)) {
+          showStatus('Permiso denegado', 'Debes permitir el acceso a la cámara para usar esta aplicación.');
+          return;
+        }
+
+        showStatus('Camara no disponible', 'No se pudo abrir la cámara. Revisa permisos, conexión segura o disponibilidad del dispositivo.');
+      }
+
+      function isPermissionError(error) {
+        return error && (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError');
+      }
+
+      function setupCameraZoom(stream) {
+        const tracks = stream.getVideoTracks ? stream.getVideoTracks() : [];
+        cameraTrack = tracks[0] || null;
+        const capabilities = getCameraCapabilities(cameraTrack);
+        const settings = cameraTrack && cameraTrack.getSettings ? cameraTrack.getSettings() : {};
+        const supportsHardwareZoom = Boolean(capabilities && typeof capabilities.zoom === 'object');
+
+        cameraZoom = supportsHardwareZoom
+          ? {
+              min: Number(capabilities.zoom.min) || 1,
+              max: Number(capabilities.zoom.max) || 3,
+              step: Number(capabilities.zoom.step) || 0.1,
+              value: Number(settings.zoom) || Number(capabilities.zoom.min) || 1,
+              hardwareSupported: true
+            }
+          : {
+              min: 1,
+              max: 3,
+              step: 0.1,
+              value: 1,
+              hardwareSupported: false
+            };
+
+        configureCameraZoomSlider();
+        setCameraZoom(cameraZoom.value);
+      }
+
+      function getCameraCapabilities(track) {
+        if (!track || !track.getCapabilities) {
+          return null;
+        }
+
+        try {
+          return track.getCapabilities();
+        } catch (error) {
+          return null;
+        }
+      }
+
+      function configureCameraZoomSlider() {
+        elements.cameraZoomSlider.min = String(cameraZoom.min);
+        elements.cameraZoomSlider.max = String(cameraZoom.max);
+        elements.cameraZoomSlider.step = String(cameraZoom.step);
+        elements.cameraZoomSlider.value = String(cameraZoom.value);
+        elements.cameraZoomSlider.disabled = cameraZoom.max <= cameraZoom.min;
+        updateCameraZoomLabel(cameraZoom.value);
+      }
+
+      function handleCameraZoomInput(event) {
+        const value = Number(event.target.value);
+        setCameraZoom(value);
+      }
+
+      async function setCameraZoom(value) {
+        const nextValue = clamp(Number(value) || 1, cameraZoom.min, cameraZoom.max);
+        cameraZoom.value = nextValue;
+        elements.cameraZoomSlider.value = String(nextValue);
+        updateCameraZoomLabel(nextValue);
+
+        if (cameraZoom.hardwareSupported && cameraTrack && cameraTrack.applyConstraints) {
+          try {
+            await cameraTrack.applyConstraints({ advanced: [{ zoom: nextValue }] });
+            elements.video.style.transform = '';
+            return;
+          } catch (error) {
+            cameraZoom.hardwareSupported = false;
+          }
+        }
+
+        elements.video.style.transform = `scale(${nextValue})`;
+      }
+
+      function updateCameraZoomLabel(value) {
+        elements.cameraZoomValue.textContent = `${Number(value).toFixed(1)}x`;
+      }
+
+      function handleImageSelection(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) {
+          return;
+        }
+
+        if (!IMAGE_TYPES.includes(file.type)) {
+          showStatus('Formato no valido', 'Selecciona una imagen JPG, JPEG, PNG o WEBP.');
+          elements.input.value = '';
+          return;
+        }
+
+        clearObjectUrl();
+        objectUrl = URL.createObjectURL(file);
+        elements.image.onload = () => {
+          state = { ...DEFAULT_STATE, hasImage: true };
+          fitImageToViewport();
+          applyImageState();
+          updateControls();
+          hideStatus();
+        };
+        elements.image.onerror = () => {
+          showStatus('Imagen no disponible', 'No se pudo cargar la imagen seleccionada.');
+          resetImage();
+        };
+        elements.image.src = objectUrl;
+        elements.image.classList.add('is-visible');
+      }
+
+      function fitImageToViewport() {
+        const stageRect = elements.stage.getBoundingClientRect();
+        const imageWidth = elements.image.naturalWidth || stageRect.width;
+        const imageHeight = elements.image.naturalHeight || stageRect.height;
+        const maxWidth = stageRect.width * 0.78;
+        const maxHeight = stageRect.height * 0.55;
+        const scale = Math.min(maxWidth / imageWidth, maxHeight / imageHeight, 1.2);
+
+        elements.image.style.width = imageWidth + 'px';
+        elements.image.style.height = 'auto';
+        state.x = 0;
+        state.y = 0;
+        state.scale = clamp(scale, LIMITS.minScale, LIMITS.maxScale);
+      }
+
+      function applyImageState() {
+        elements.image.style.opacity = String(state.opacity);
+        elements.image.style.transform = `translate(-50%, -50%) translate(${state.x}px, ${state.y}px) rotate(${state.rotation}deg) scale(${state.scale})`;
+        elements.image.classList.toggle('is-visible', state.hasImage);
+      }
+
+      function adjustScale(delta) {
+        if (!canEditImage()) {
+          return;
+        }
+        state.scale = clamp(round(state.scale + delta), LIMITS.minScale, LIMITS.maxScale);
+        applyImageState();
+      }
+
+      function adjustOpacity(delta) {
+        if (!canEditImage()) {
+          return;
+        }
+        state.opacity = clamp(round(state.opacity + delta), LIMITS.minOpacity, LIMITS.maxOpacity);
+        applyImageState();
+      }
+
+      function adjustRotation(delta) {
+        if (!canEditImage()) {
+          return;
+        }
+        state.rotation = normalizeRotation(state.rotation + delta);
+        applyImageState();
+      }
+
+      function centerImage() {
+        if (!canEditImage()) {
+          return;
+        }
+        state.x = 0;
+        state.y = 0;
+        applyImageState();
+      }
+
+      function toggleLock() {
+        state.locked = !state.locked;
+        updateControls();
+      }
+
+      function resetImage() {
+        state = { ...DEFAULT_STATE };
+        elements.image.removeAttribute('src');
+        elements.image.style.removeProperty('width');
+        elements.image.style.removeProperty('height');
+        elements.image.classList.remove('is-visible');
+        elements.input.value = '';
+        clearObjectUrl();
+        applyImageState();
+        updateControls();
+      }
+
+      function startDrag(event) {
+        if (!canEditImage() || event.pointerType === 'mouse') {
+          return;
+        }
+
+        activePointerId = event.pointerId;
+        dragStart = {
+          pointerX: event.clientX,
+          pointerY: event.clientY,
+          imageX: state.x,
+          imageY: state.y
+        };
+        elements.stage.setPointerCapture(activePointerId);
+      }
+
+      function dragImage(event) {
+        if (activePointerId !== event.pointerId || !dragStart || !canEditImage()) {
+          return;
+        }
+
+        event.preventDefault();
+        state.x = dragStart.imageX + event.clientX - dragStart.pointerX;
+        state.y = dragStart.imageY + event.clientY - dragStart.pointerY;
+        applyImageState();
+      }
+
+      function endDrag(event) {
+        if (activePointerId !== event.pointerId) {
+          return;
+        }
+
+        if (elements.stage.hasPointerCapture(activePointerId)) {
+          elements.stage.releasePointerCapture(activePointerId);
+        }
+        activePointerId = null;
+        dragStart = null;
+      }
+
+      function handleViewportChange() {
+        if (!state.hasImage) {
+          return;
+        }
+        const rect = elements.stage.getBoundingClientRect();
+        state.x = clamp(state.x, -rect.width, rect.width * 2);
+        state.y = clamp(state.y, -rect.height, rect.height * 2);
+        applyImageState();
+      }
+
+      async function requestFullscreen() {
+        if (getFullscreenElement()) {
+          await exitFullscreen();
+          return;
+        }
+
+        const targets = [elements.app, document.documentElement].filter(Boolean);
+
+        try {
+          for (const target of targets) {
+            const request = target.requestFullscreen || target.webkitRequestFullscreen || target.msRequestFullscreen;
+            if (request) {
+              await request.call(target);
+              updateFullscreenButton();
+              return;
+            }
+          }
+
+          showFullscreenUnavailableMessage();
+        } catch (error) {
+          showFullscreenUnavailableMessage();
+        }
+      }
+
+      async function exitFullscreen() {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+        if (!exit) {
+          return;
+        }
+
+        try {
+          await exit.call(document);
+          updateFullscreenButton();
+        } catch (error) {
+          showTemporaryStatus('Pantalla completa', 'No se pudo salir de pantalla completa desde este navegador.');
+        }
+      }
+
+      function getFullscreenElement() {
+        return document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
+      }
+
+      function updateFullscreenButton() {
+        const isFullscreen = Boolean(getFullscreenElement());
+        elements.fullscreenButton.textContent = isFullscreen ? '×' : '⛶';
+        elements.fullscreenButton.setAttribute('aria-label', isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa');
+      }
+
+      function showFullscreenUnavailableMessage() {
+        const isAppleDevice = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        const message = isAppleDevice
+          ? 'Safari en iPhone y iPad no siempre permite pantalla completa desde una página web. Para una vista más limpia, agrega la app a la pantalla de inicio.'
+          : 'Este navegador no permitió activar pantalla completa. La app seguirá funcionando normalmente.';
+
+        showTemporaryStatus('Pantalla completa no disponible', message);
+      }
+
+      function canEditImage() {
+        return state.hasImage && !state.locked;
+      }
+
+      function updateControls() {
+        const disableEditing = !state.hasImage || state.locked;
+        const editableButtons = [
+          elements.sizeDownButton,
+          elements.sizeUpButton,
+          elements.opacityDownButton,
+          elements.opacityUpButton,
+          elements.rotateLeftButton,
+          elements.rotateRightButton,
+          elements.centerButton
+        ];
+
+        editableButtons.forEach(button => {
+          button.disabled = disableEditing;
+        });
+
+        elements.lockButton.classList.toggle('is-locked', state.locked);
+        elements.lockButton.setAttribute('aria-pressed', String(state.locked));
+        elements.lockButton.setAttribute('aria-label', state.locked ? 'Desbloquear imagen' : 'Bloquear imagen');
+        elements.lockSymbol.textContent = state.locked ? '■' : '⌁';
+        elements.lockLabel.textContent = state.locked ? 'Bloq.' : 'Libre';
+      }
+
+      function showStatus(title, text) {
+        clearTemporaryStatusTimer();
+        elements.statusTitle.textContent = title;
+        elements.statusText.textContent = text;
+        elements.status.hidden = false;
+      }
+
+      function showTemporaryStatus(title, text) {
+        clearTemporaryStatusTimer();
+        const previousStatus = elements.status.hidden
+          ? null
+          : {
+              title: elements.statusTitle.textContent,
+              text: elements.statusText.textContent
+            };
+
+        elements.statusTitle.textContent = title;
+        elements.statusText.textContent = text;
+        elements.status.hidden = false;
+
+        temporaryStatusTimer = window.setTimeout(() => {
+          if (previousStatus) {
+            elements.statusTitle.textContent = previousStatus.title;
+            elements.statusText.textContent = previousStatus.text;
+            elements.status.hidden = false;
+          } else {
+            hideStatus();
+          }
+          temporaryStatusTimer = null;
+        }, 4500);
+      }
+
+      function hideStatus() {
+        clearTemporaryStatusTimer();
+        elements.status.hidden = true;
+      }
+
+      function clearTemporaryStatusTimer() {
+        if (temporaryStatusTimer) {
+          window.clearTimeout(temporaryStatusTimer);
+          temporaryStatusTimer = null;
+        }
+      }
+
+      function clearObjectUrl() {
+        if (objectUrl) {
+          URL.revokeObjectURL(objectUrl);
+          objectUrl = '';
+        }
+      }
+
+      function clamp(value, min, max) {
+        return Math.min(Math.max(value, min), max);
+      }
+
+      function round(value) {
+        return Math.round(value * 100) / 100;
+      }
+
+      function normalizeRotation(value) {
+        return ((value % 360) + 360) % 360;
+      }
+    })();
+  </script>
+</body>
+</html>
